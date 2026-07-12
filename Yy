@@ -1,0 +1,198 @@
+-- ============================================================
+-- HELPERS UI - ROSA
+-- ============================================================
+local function mkSect(tabName, txt)
+    local page = tabPages[tabName]
+    if not page then return end
+    rowCounts[tabName] = (rowCounts[tabName] or 0) + 1
+    local f = Instance.new("Frame", page)
+    f.Size = UDim2.new(1, 0, 0, 28)
+    f.BackgroundTransparency = 1
+    f.BorderSizePixel = 0
+    f.LayoutOrder = rowCounts[tabName]
+    local l = Instance.new("TextLabel", f)
+    l.Size = UDim2.new(1, -10, 1, 0)
+    l.Position = UDim2.new(0, 10, 0, 0)
+    l.BackgroundTransparency = 1
+    l.Text = txt:upper()
+    l.TextColor3 = PINK
+    l.Font = Enum.Font.GothamBold
+    l.TextSize = 12
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    local line = Instance.new("Frame", f)
+    line.Size = UDim2.new(1, -20, 0, 2)
+    line.Position = UDim2.new(0, 10, 1, -3)
+    line.BackgroundColor3 = PINK
+    line.BackgroundTransparency = 0.2
+    line.BorderSizePixel = 0
+    return f
+end
+
+local function mkRow(tabName, h)
+    local page = tabPages[tabName]
+    if not page then return end
+    rowCounts[tabName] = (rowCounts[tabName] or 0) + 1
+    local f = Instance.new("Frame", page)
+    f.Size = UDim2.new(1, -2, 0, h or 40)
+    f.BackgroundColor3 = PINK_LIGHT
+    f.BorderSizePixel = 0
+    f.LayoutOrder = rowCounts[tabName]
+    Instance.new("UICorner", f).CornerRadius = UDim.new(0, 8)
+    f.MouseEnter:Connect(function()
+        TS:Create(f, TweenInfo.new(0.12), {BackgroundColor3 = PINK}):Play()
+    end)
+    f.MouseLeave:Connect(function()
+        TS:Create(f, TweenInfo.new(0.12), {BackgroundColor3 = PINK_LIGHT}):Play()
+    end)
+    return f
+end
+
+local function mkLabel(row, txt)
+    local l = Instance.new("TextLabel", row)
+    l.Size = UDim2.new(0.55, 0, 1, 0)
+    l.Position = UDim2.new(0, 10, 0, 0)
+    l.BackgroundTransparency = 1
+    l.Text = txt
+    l.TextColor3 = PINK_DARK
+    l.Font = Enum.Font.GothamBold
+    l.TextSize = 13
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    return l
+end
+
+local function mkPill(row, offset)
+    local pill = Instance.new("Frame", row)
+    pill.Size = UDim2.new(0, 44, 0, 22)
+    pill.Position = UDim2.new(1, -(offset or 54), 0.5, -11)
+    pill.BackgroundColor3 = PINK_DARK
+    pill.BorderSizePixel = 0
+    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+    local dot = Instance.new("Frame", pill)
+    dot.Size = UDim2.new(0, 16, 0, 16)
+    dot.Position = UDim2.new(0, 3, 0.5, -8)
+    dot.BackgroundColor3 = PINK_LIGHT
+    dot.BorderSizePixel = 0
+    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+    return pill, dot
+end
+
+local function animPill(pill, dot, on)
+    TS:Create(pill,TweenInfo.new(0.18,Enum.EasingStyle.Quad),{BackgroundColor3=on and PINK or PINK_DARK}):Play()
+    TS:Create(dot,TweenInfo.new(0.18,Enum.EasingStyle.Back),{
+        Position=on and UDim2.new(1,-19,0.5,-8) or UDim2.new(0,3,0.5,-8),
+        BackgroundColor3=on and WHITE or PINK_LIGHT
+    }):Play()
+end
+
+local function mkToggle(tabName, txt, defaultOn, cb)
+    local row = mkRow(tabName, 40)
+    mkLabel(row, txt)
+    local pill, dot = mkPill(row, 54)
+    local on = defaultOn or false
+    local function sv(s) 
+        on=s
+        animPill(pill,dot,s)
+    end
+    local clk = Instance.new("TextButton", pill)
+    clk.Size = UDim2.new(1,0,1,0)
+    clk.BackgroundTransparency = 1
+    clk.Text = ""
+    clk.Activated:Connect(function()
+        on = not on
+        sv(on)
+        if cb then pcall(cb, on) end
+        task.spawn(function() pcall(saveConfig) end)
+    end)
+    if defaultOn then sv(true) end
+    
+    local key = tabName.."_"..txt
+    toggleStateSetters[key] = sv
+    
+    return sv
+end
+
+local function mkInputRow(tabName, label, default, onChange)
+    local row = mkRow(tabName, 40)
+    mkLabel(row, label)
+    local tb = Instance.new("TextBox", row)
+    tb.Size = UDim2.new(0, 55, 0, 26)
+    tb.Position = UDim2.new(1, -62, 0.5, -13)
+    tb.BackgroundColor3 = PINK_DARK
+    tb.BorderSizePixel = 0
+    tb.Text = tostring(default)
+    tb.TextColor3 = WHITE
+    tb.Font = Enum.Font.GothamBold
+    tb.TextSize = 13
+    tb.ClearTextOnFocus = false
+    Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 6)
+    tb.Focused:Connect(function() tb.BackgroundColor3 = PINK end)
+    tb.FocusLost:Connect(function()
+        tb.BackgroundColor3 = PINK_DARK
+        if onChange then local n = tonumber(tb.Text); if n then onChange(n) else tb.Text = tostring(default) end end
+    end)
+    return tb
+end
+
+local function mkKeybindRow(tabName, label, currentKey, onChanged, keyName)
+    local row = mkRow(tabName, 40)
+    mkLabel(row, label)
+    local kbtn = Instance.new("TextButton", row)
+    kbtn.Size = UDim2.new(0, 60, 0, 26)
+    kbtn.Position = UDim2.new(1, -68, 0.5, -13)
+    kbtn.BackgroundColor3 = PINK_DARK
+    kbtn.BorderSizePixel = 0
+    kbtn.Text = currentKey.Name:sub(1,7)
+    kbtn.TextColor3 = WHITE
+    kbtn.Font = Enum.Font.GothamBold
+    kbtn.TextSize = 12
+    Instance.new("UICorner", kbtn).CornerRadius = UDim.new(0, 5)
+    local listening=false
+    local lconn=nil
+    local function stopL(key,isGamepad)
+        listening=false
+        if lconn then lconn:Disconnect();lconn=nil end
+        kbtn.TextColor3=WHITE
+        kbtn.BackgroundColor3=PINK_DARK
+        if key then
+            kbtn.Text=getKeyLabel(key,isGamepad)
+            if onChanged then onChanged(key,isGamepad)end
+            task.spawn(function()pcall(saveConfig)end)
+        end
+    end
+    kbtn.MouseButton1Click:Connect(function()
+        if listening then stopL(nil);return end
+        listening=true
+        kbtn.Text="···"
+        kbtn.TextColor3=PINK_DARK
+        kbtn.BackgroundColor3=PINK_LIGHT
+        lconn=UIS.InputBegan:Connect(function(inp)
+            if not listening then return end
+            if not isBindableInput(inp)then return end
+            if inp.KeyCode==Enum.KeyCode.Escape then stopL(nil);return end
+            local isGamepad=isGamepadInput(inp)
+            stopL(inp.KeyCode,isGamepad)
+        end)
+    end)
+    if keyName then keybindBtnRefs[keyName]=kbtn end
+    return kbtn
+end
+
+local function mkActionBtn(tabName, label, onClick)
+    local row = mkRow(tabName, 44)
+    local btn = Instance.new("TextButton", row)
+    btn.Size = UDim2.new(0.9, 0, 0.8, 0)
+    btn.Position = UDim2.new(0.05, 0, 0.1, 0)
+    btn.BackgroundColor3 = PINK_DARK
+    btn.BorderSizePixel = 0
+    btn.Text = label
+    btn.TextColor3 = WHITE
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    btn.MouseEnter:Connect(function() btn.BackgroundColor3 = PINK end)
+    btn.MouseLeave:Connect(function() btn.BackgroundColor3 = PINK_DARK end)
+    btn.Activated:Connect(function()
+        if onClick then onClick() end
+    end)
+    return btn
+end
